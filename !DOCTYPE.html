@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Research System</title>
+
+<style>
+body {
+  font-family: Arial;
+  display: flex;
+  gap: 20px;
+  padding: 20px;
+}
+
+.box {
+  width: 50%;
+  border: 1px solid #ccc;
+  padding: 15px;
+  border-radius: 10px;
+}
+
+input, select, textarea {
+  width: 100%;
+  margin-top: 5px;
+  margin-bottom: 15px;
+  padding: 8px;
+}
+
+#dropZone {
+  border: 2px dashed #aaa;
+  padding: 15px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.chat-box {
+  height: 300px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+button {
+  padding: 10px;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LEFT SIDE -->
+<div class="box">
+<h2>Research Setup</h2>
+
+<label>Research Title</label>
+<input type="text" id="title">
+
+<label>Language</label>
+<select id="language">
+  <option value="English">English</option>
+  <option value="Arabic">Arabic</option>
+</select>
+
+<label>Source Style</label>
+<select id="style">
+  <option value="APA">APA</option>
+</select>
+
+<label>Research Structure (Write OR Drag File)</label>
+
+<div id="dropZone">
+  <textarea id="structure" placeholder="Write your research structure here..."></textarea>
+  <p id="fileName"></p>
+  <button id="removeBtn" style="display:none;" onclick="removeFile()">Remove File</button>
+</div>
+
+<br>
+<button onclick="submitForm()">Submit Research</button>
+</div>
+
+<!-- RIGHT SIDE -->
+<div class="box">
+<h2>AI Chat</h2>
+
+<div class="chat-box" id="chatBox"></div>
+
+<input type="text" id="chatInput" placeholder="Type message...">
+<button onclick="sendMessage()">Send</button>
+</div>
+
+<script>
+
+const WEBHOOK_URL = "https://n8n.stepinagency.com/webhook/research-ai";
+
+let attachedFile = null;
+const textarea = document.getElementById("structure");
+const dropZone = document.getElementById("dropZone");
+
+// ------------------- TEXT CONTROL -------------------
+textarea.addEventListener("input", () => {
+  if (textarea.value.trim().length > 0) {
+    dropZone.style.pointerEvents = "none";
+    dropZone.style.opacity = "0.5";
+  } else {
+    dropZone.style.pointerEvents = "auto";
+    dropZone.style.opacity = "1";
+  }
+});
+
+// ------------------- DRAG & DROP -------------------
+dropZone.addEventListener("dragover", (e) => {
+  if (textarea.value.trim()) return;
+  e.preventDefault();
+});
+
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+
+  if (textarea.value.trim()) {
+    alert("Clear text first to upload file");
+    return;
+  }
+
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+
+  attachedFile = file;
+
+  document.getElementById("fileName").innerText = "Attached: " + file.name;
+  document.getElementById("removeBtn").style.display = "inline-block";
+
+  textarea.disabled = true;
+  textarea.placeholder = "Disabled (file attached)";
+});
+
+// ------------------- REMOVE FILE -------------------
+function removeFile() {
+  attachedFile = null;
+
+  document.getElementById("fileName").innerText = "";
+  document.getElementById("removeBtn").style.display = "none";
+
+  textarea.disabled = false;
+  textarea.value = "";
+  textarea.placeholder = "Write your research structure here...";
+
+  dropZone.style.pointerEvents = "auto";
+  dropZone.style.opacity = "1";
+}
+
+// ------------------- SUBMIT FORM -------------------
+async function submitForm() {
+  const title = document.getElementById("title").value;
+  const language = document.getElementById("language").value;
+  const style = document.getElementById("style").value;
+  const structure = document.getElementById("structure").value;
+
+  let formData = new FormData();
+
+  formData.append("title", title);
+  formData.append("language", language);
+  formData.append("style", style);
+  formData.append("structure", structure);
+
+  if (attachedFile) {
+    formData.append("file", attachedFile);
+  }
+
+  await fetch(WEBHOOK_URL, {
+    method: "POST",
+    body: formData
+  });
+
+  alert("Research sent successfully");
+}
+
+// ------------------- CHAT -------------------
+function appendChat(role, msg) {
+  const box = document.getElementById("chatBox");
+  const div = document.createElement("div");
+  div.innerHTML = `<b>${role}:</b> ${msg}`;
+  box.appendChild(div);
+}
+
+async function sendMessage() {
+  const input = document.getElementById("chatInput");
+  const message = input.value;
+  if (!message) return;
+
+  appendChat("You", message);
+  input.value = "";
+
+  const res = await fetch(WEBHOOK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      type: "chat",
+      message: message
+    })
+  });
+
+  const data = await res.json().catch(() => ({}));
+  appendChat("AI", data.reply || "No response");
+}
+
+</script>
+
+</body>
+</html>
